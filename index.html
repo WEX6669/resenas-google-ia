@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Responde reseñas de Google con IA</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f3;
+      color: #1a1a18;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 600px;
+      border: 1px solid #e5e5e2;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #888;
+      margin-bottom: 1.5rem;
+    }
+
+    label {
+      font-size: 13px;
+      color: #666;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #fafafa;
+      color: #1a1a18;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input[type="text"]:focus, textarea:focus {
+      border-color: #3b82f6;
+      background: #fff;
+    }
+
+    textarea { min-height: 110px; resize: vertical; }
+
+    .divider { border: none; border-top: 1px solid #eee; margin: 1.25rem 0; }
+
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1rem; }
+
+    .pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid #ddd;
+      font-size: 13px;
+      cursor: pointer;
+      background: #fff;
+      color: #666;
+      transition: all 0.15s;
+    }
+
+    .pill.active {
+      background: #eff6ff;
+      color: #2563eb;
+      border-color: #93c5fd;
+    }
+
+    .pill:hover:not(.active) { background: #f5f5f3; }
+
+    .section-label {
+      font-size: 13px;
+      color: #666;
+      margin: 1rem 0 6px;
+      display: block;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 11px;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      margin-top: 1rem;
+      transition: opacity 0.15s;
+    }
+
+    .btn:hover { opacity: 0.88; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .result {
+      margin-top: 1.5rem;
+      background: #f8faff;
+      border: 1px solid #dbeafe;
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      display: none;
+    }
+
+    .result-label {
+      font-size: 12px;
+      color: #93c5fd;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+
+    .result-text {
+      font-size: 15px;
+      line-height: 1.7;
+      color: #1a1a18;
+      margin-bottom: 12px;
+      white-space: pre-wrap;
+    }
+
+    .copy-btn {
+      font-size: 13px;
+      color: #2563eb;
+      background: none;
+      border: 1px solid #93c5fd;
+      border-radius: 6px;
+      padding: 5px 12px;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { background: #eff6ff; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid #ffffff44;
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .field { margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Responde reseñas con IA</h1>
+    <p class="subtitle">Genera respuestas profesionales para tus reseñas de Google en segundos.</p>
+
+    <label>¿Cómo es la reseña?</label>
+    <div class="pills" id="sentiment-row">
+      <button class="pill active" data-val="positiva">Positiva</button>
+      <button class="pill" data-val="negativa">Negativa</button>
+      <button class="pill" data-val="mixta">Mixta</button>
+    </div>
+
+    <hr class="divider">
+
+    <div class="field">
+      <label for="business-name">Nombre del negocio (opcional)</label>
+      <input type="text" id="business-name" placeholder="Ej: Restaurante La Mar">
+    </div>
+
+    <div class="field">
+      <label for="review-input">Reseña del cliente</label>
+      <textarea id="review-input" placeholder="Pega aquí la reseña del cliente..."></textarea>
+    </div>
+
+    <span class="section-label">Tono de la respuesta</span>
+    <div class="pills" id="tone-row">
+      <button class="pill active" data-val="profesional y cálido">Profesional</button>
+      <button class="pill" data-val="cercano e informal">Cercano</button>
+      <button class="pill" data-val="muy formal">Formal</button>
+    </div>
+
+    <button class="btn" id="gen-btn" onclick="generate()">✨ Generar respuesta</button>
+
+    <div class="result" id="result-box">
+      <p class="result-label">Respuesta generada</p>
+      <p class="result-text" id="result-text"></p>
+      <button class="copy-btn" onclick="copyText()">📋 Copiar</button>
+    </div>
+  </div>
+
+  <script>
+    let sentiment = 'positiva';
+    let tone = 'profesional y cálido';
+    const API_KEY = 'TU_API_KEY_AQUI';
+
+    document.getElementById('sentiment-row').addEventListener('click', e => {
+      const pill = e.target.closest('.pill');
+      if (!pill) return;
+      document.querySelectorAll('#sentiment-row .pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      sentiment = pill.dataset.val;
+    });
+
+    document.getElementById('tone-row').addEventListener('click', e => {
+      const pill = e.target.closest('.pill');
+      if (!pill) return;
+      document.querySelectorAll('#tone-row .pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      tone = pill.dataset.val;
+    });
+
+    async function generate() {
+      const review = document.getElementById('review-input').value.trim();
+      const business = document.getElementById('business-name').value.trim();
+      if (!review) { alert('Pega una reseña primero.'); return; }
+
+      const btn = document.getElementById('gen-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>Generando...';
+      document.getElementById('result-box').style.display = 'none';
+
+      const businessContext = business ? `El negocio se llama "${business}".` : '';
+      const prompt = `Eres el community manager de un negocio local. ${businessContext}
+Un cliente ha dejado la siguiente reseña en Google (tipo: ${sentiment}):
+
+"${review}"
+
+Escribe una respuesta ${tone} para esta reseña. Debe:
+- Ser breve (máximo 4-5 frases)
+- Agradecer al cliente
+- ${sentiment === 'negativa' ? 'Disculparse con empatía y ofrecer solución' : sentiment === 'mixta' ? 'Reconocer lo positivo y abordar lo negativo' : 'Destacar algo específico de la reseña'}
+- Sonar humana y natural
+- Sin emojis
+Responde solo con el texto de la respuesta.`;
+
+      try {
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': API_KEY,
+            'anthropic-version': '2023-06-01'
+          },
+          body: JSON.stringify({
+            model: 'claude-sonnet-4-6',
+            max_tokens: 1000,
+            messages: [{ role: 'user', content: prompt }]
+          })
+        });
+        const data = await res.json();
+        const text = data.content?.[0]?.text || 'Error al generar la respuesta.';
+        document.getElementById('result-text').textContent = text;
+        document.getElementById('result-box').style.display = 'block';
+      } catch (err) {
+        alert('Error de conexión. Inténtalo de nuevo.');
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = '✨ Generar respuesta';
+    }
+
+    function copyText() {
+      const text = document.getElementById('result-text').textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.querySelector('.copy-btn');
+        btn.textContent = '✅ Copiado';
+        setTimeout(() => { btn.textContent = '📋 Copiar'; }, 1800);
+      });
+    }
+  </script>
+</body>
+</html>
